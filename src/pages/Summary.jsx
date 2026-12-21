@@ -376,6 +376,7 @@ function Summary({
       { wch: 14 },
       { wch: 13.88 },
       { wch: 14.63 },
+      { wch: 14.63 },
       ...people.map(() => ({ wch: 14 })),
     ];
 
@@ -392,7 +393,7 @@ function Summary({
     exportWorkbook.calcProperties.fullCalcOnLoad = true;
     const exportSheet = exportWorkbook.getWorksheet("Summary");
     people.forEach((_, personIndex) => {
-      const column = XLSX.utils.encode_col(personIndex + 4);
+      const column = XLSX.utils.encode_col(personIndex + 5);
       const range = `${column}${allocationStartRow}:${column}${allocationEndRow}`;
       exportSheet.dataValidations.add(range, {
         type: "list",
@@ -422,8 +423,11 @@ function Summary({
     const link = document.createElement("a");
     link.href = url;
     link.download = "tabbysplit-summary.xlsx";
+    link.style.display = "none";
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setSnackbarMsg("Spreadsheet download started!");
     setSnackbarOpen(true);
   };

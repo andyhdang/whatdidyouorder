@@ -47,6 +47,25 @@
   color: var(--input-text);
 }
 
+.input-prefix-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.input-prefix {
+  position: absolute;
+  left: 1em;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--input-text);
+  pointer-events: none;
+}
+
+.input-box--prefixed {
+  padding-left: 2em;
+}
+
 .input-box:hover {
   border-color: var(--input-hover-border);
   background: var(--input-hover-bg);

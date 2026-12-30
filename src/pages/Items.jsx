@@ -274,7 +274,7 @@ function Items({
         <div style={{ padding: "1em", minWidth: 260 }}>
           <h3>{editingItemIndex === null ? "Add item(s)" : "Edit item"}</h3>
           <InputField label="Item name" placeholder="e.g. Cat Nip" name="itemName" value={itemName} onChange={(event) => setItemName(event.target.value)} />
-          <InputField label="Price" placeholder="e.g. 12.99" name="itemPrice" inputMode="decimal" value={itemPrice} onChange={(event) => setItemPrice(event.target.value)} onEnter={saveItem} />
+          <InputField label="Price" placeholder="e.g. 12.99" name="itemPrice" type="number" prefix="$" value={itemPrice} onChange={(event) => setItemPrice(event.target.value)} onEnter={saveItem} />
           <label
             htmlFor="item-tax-exempt"
             className="tax-exempt-checkbox"

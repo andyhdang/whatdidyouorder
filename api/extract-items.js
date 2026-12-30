@@ -45,6 +45,29 @@ function normalizeExtractedItems(payload) {
     .filter(Boolean);
 }
 
+function normalizeExtractedDiscounts(payload) {
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.discounts)) {
+    return [];
+  }
+
+  return payload.discounts
+    .map((discount) => {
+      if (!discount || typeof discount !== "object") return null;
+      const name =
+        typeof discount.name === "string" && discount.name.trim()
+          ? discount.name.trim()
+          : "Discount";
+      const parsed =
+        typeof discount.amount === "number"
+          ? discount.amount
+          : Number.parseFloat(String(discount.amount));
+      if (!Number.isFinite(parsed) || parsed === 0) return null;
+      // Amounts are returned as positive dollar values regardless of sign on the receipt.
+      return { name, amount: Number(Math.abs(parsed).toFixed(2)) };
+    })
+    .filter(Boolean);
+}
+
 function normalizeExtractedTax(payload) {
   if (!payload || typeof payload !== "object") return null;
   return safePrice(payload.taxAmount);
@@ -125,12 +148,24 @@ function extractionSchema() {
               required: ["name", "quantity", "unitPrice", "taxable"],
             },
           },
+          discounts: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                name: { type: "string" },
+                amount: { type: "number", minimum: 0 },
+              },
+              required: ["name", "amount"],
+            },
+          },
           taxAmount: {
             type: ["number", "null"],
             minimum: 0,
           },
         },
-        required: ["items", "taxAmount"],
+        required: ["items", "discounts", "taxAmount"],
       },
     },
   };
@@ -153,6 +188,8 @@ async function extractItemsFromImage({ imageReference, model, apiKey }) {
           content:
             "You extract ordered food/drink items from a restaurant receipt. " +
             "Return only billable menu items. Exclude tax, tip, fees, discounts, and totals from items. " +
+            "Report every discount, coupon, promo, or price reduction shown on the receipt in discounts, " +
+            "with amount as the positive dollar value deducted; use an empty array when there are none. " +
             "For each item, set taxable to false only when the receipt explicitly identifies it as tax-exempt " +
             "or excluded from sales tax; otherwise set it to true. " +
             "Also extract the receipt tax as taxAmount when it is explicitly shown; otherwise return null.",
@@ -201,6 +238,7 @@ async function extractItemsFromImage({ imageReference, model, apiKey }) {
 
   return {
     items: normalized,
+    discounts: normalizeExtractedDiscounts(parsedContent),
     taxAmount: normalizeExtractedTax(parsedContent),
   };
 }

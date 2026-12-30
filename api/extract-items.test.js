@@ -35,6 +35,10 @@ test("returns extracted receipt tax as a dollar amount", async () => {
                       taxable: false,
                     },
                   ],
+                  discounts: [
+                    { name: "Happy hour", amount: -3 },
+                    { name: "Zero", amount: 0 },
+                  ],
                   taxAmount: 2.437,
                 }),
               },
@@ -86,6 +90,7 @@ test("returns extracted receipt tax as a dollar amount", async () => {
         taxable: false,
       },
     ],
+    discounts: [{ name: "Happy hour", amount: 3 }],
     taxAmount: 2.44,
   });
 });

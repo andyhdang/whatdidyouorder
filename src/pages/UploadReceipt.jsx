@@ -233,9 +233,27 @@ const UploadReceipt = ({ onNext, isSupabaseConfigured, onJoinSharedSplit }) => {
     if (!normalized.length) {
       throw new Error("No items were found in that image.");
     }
+    const discountItems = Array.isArray(payload?.discounts)
+      ? payload.discounts.flatMap((discount) => {
+          const amount = Number.parseFloat(String(discount?.amount));
+          if (!Number.isFinite(amount) || amount <= 0) return [];
+          const label =
+            typeof discount.name === "string" && discount.name.trim()
+              ? discount.name.trim()
+              : "Discount";
+          return [
+            {
+              name: `Discount: ${label}`,
+              price: (-amount).toFixed(2),
+              taxable: true,
+              isDiscount: true,
+            },
+          ];
+        })
+      : [];
     const taxAmount = Number.parseFloat(String(payload?.taxAmount));
     return {
-      items: normalized,
+      items: [...normalized, ...discountItems],
       taxAmount:
         Number.isFinite(taxAmount) && taxAmount >= 0
           ? taxAmount.toFixed(2)
@@ -472,8 +490,13 @@ const UploadReceipt = ({ onNext, isSupabaseConfigured, onJoinSharedSplit }) => {
         <div style={{ padding: "1.5em 1em 1em", textAlign: "center" }}>
           <h3 style={{ marginTop: 0 }}>Items extracted successfully</h3>
           <p>
-            Found {extractedItems.length} item
-            {extractedItems.length === 1 ? "" : "s"}.
+            Found {extractedItems.filter((item) => !item.isDiscount).length} item
+            {extractedItems.filter((item) => !item.isDiscount).length === 1 ? "" : "s"}.
+            {extractedItems.some((item) => item.isDiscount) &&
+              ` Detected ${extractedItems.filter((item) => item.isDiscount).length} discount${extractedItems.filter((item) => item.isDiscount).length === 1 ? "" : "s"} (-$${extractedItems
+                .filter((item) => item.isDiscount)
+                .reduce((sum, item) => sum + Math.abs(parseFloat(item.price)), 0)
+                .toFixed(2)}).`}
             {extractedItems.some((item) => item.taxable === false) &&
               ` ${extractedItems.filter((item) => item.taxable === false).length} item${extractedItems.filter((item) => item.taxable === false).length === 1 ? "" : "s"} excluded from tax.`}
             {extractedTaxAmount !== null &&

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CheckIcon } from "@heroicons/react/24/solid";
 import InputField from "../components/InputField/InputField";
 import Button from "../components/Button/Button";
@@ -218,7 +218,18 @@ function Items({
         {items.map((item, index) => (
           <Card key={`${item.name}-${index}`} heading={null} button={null} className="custom-card-list">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => openItemModal(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openItemModal(index);
+                  }
+                }}
+                style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1, cursor: "pointer", textAlign: "left" }}
+              >
                 <span style={{ fontSize: "1.1rem", fontWeight: 600 }}>{item.name}</span>
                 <span style={{ fontSize: "0.95rem", color: "var(--neutral-weak)" }}>
                   ${parseFloat(item.price).toFixed(2)}
@@ -267,8 +278,35 @@ function Items({
         )}
       </div>
 
-      <div style={{ marginTop: "2em", fontWeight: 600, fontSize: "1.1em" }}>
-        Grand Total: ${total.toFixed(2)}
+      <div style={{ marginTop: "2em" }}>
+        {items.length > 0 && (
+          <div style={{ fontWeight: 400, opacity: 0.6, marginBottom: "0.4em" }}>
+            Items: {items.length}
+            <br />
+            Subtotal: ${subtotal.toFixed(2)}
+            {hasTax && (
+              <>
+                <br />
+                Tax: ${taxAmount.toFixed(2)}
+              </>
+            )}
+            {hasTip && (
+              <>
+                <br />
+                Tip: ${totalTip.toFixed(2)}
+              </>
+            )}
+            {fees.map((fee, i) => (
+              <Fragment key={i}>
+                <br />
+                {fee.name}: ${(parseFloat(fee.amount) || 0).toFixed(2)}
+              </Fragment>
+            ))}
+          </div>
+        )}
+        <div style={{ fontWeight: 700, fontSize: "1.25em" }}>
+          Grand Total: ${total.toFixed(2)}
+        </div>
         {items.length > 0 && (
           <div style={{ display: "flex", justifyContent: "center", marginTop: "1em" }}>
             <Button label="Next: Add People" className="primary" onClick={() => { setActiveTab(2); window.scrollTo({ top: 0, behavior: "smooth" }); }} />

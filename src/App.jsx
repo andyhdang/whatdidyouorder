@@ -1,3 +1,4 @@
+import { pickEmojis } from "./emojis";
 import { useState, useEffect, useRef, useCallback } from "react";
 import LZString from "lz-string";
 import { Analytics } from "@vercel/analytics/react";
@@ -51,7 +52,14 @@ function App() {
         const raw = LZString.decompressFromEncodedURIComponent(compressed);
         if (raw) {
           const state = JSON.parse(raw);
-          if (state.people) setPeople(state.people);
+          if (state.people) {
+            setPeople(state.people);
+            setEmojis(
+              Array.isArray(state.emojis) && state.emojis.length
+                ? state.emojis
+                : pickEmojis(state.people.length)
+            );
+          }
           if (state.items) setItems(state.items);
           if (Array.isArray(state.fees)) setFees(state.fees);
           if (state.assignments) setAssignments(state.assignments);
@@ -251,7 +259,10 @@ function App() {
         : {
             ...state,
             people: [...(state.people || []), normalizedName],
-            emojis: [...(state.emojis || []), "🐱"],
+            emojis: [
+              ...(state.emojis || []),
+              ...pickEmojis(1, state.emojis || []),
+            ],
           };
       remoteStateRef.current = JSON.stringify(state);
       applySharedState(nextState);
@@ -420,6 +431,7 @@ function App() {
           {activeTab === 3 && (
             <Assign
               people={people}
+              emojis={emojis}
               items={items}
               assignments={assignments}
               setAssignments={setAssignments}
@@ -429,6 +441,7 @@ function App() {
           {activeTab === 4 && (
             <Summary
               people={people}
+              emojis={emojis}
               items={items}
               assignments={assignments}
               taxRate={taxRateNum}

@@ -19,6 +19,7 @@ import Snackbar from "../components/Snackbar/Snackbar";
 import React, { useEffect, useState } from "react";
 
 function Summary({
+  emojis = [],
   people = [],
   items = [],
   assignments = [],
@@ -634,7 +635,7 @@ function Summary({
             {people.map((person, i) => (
               <Pill
                 key={i}
-                label={person}
+                label={`${emojis[i] ? emojis[i] + " " : ""}${person}`}
                 selected={draftPayer === String(i)}
                 onClick={() =>
                   setDraftPayer(draftPayer === String(i) ? "" : String(i))
@@ -751,7 +752,7 @@ function Summary({
         return (
           <Card
             key={idx}
-            heading={person}
+            heading={`${emojis[idx] ? emojis[idx] + " " : ""}${person}`}
             className="custom-card-list"
           >
             <ul className="summary-lines">

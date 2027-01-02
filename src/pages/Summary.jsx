@@ -495,7 +495,15 @@ function Summary({
   const [draftZelle, setDraftZelle] = useState("");
   const [showVenmoInput, setShowVenmoInput] = useState(false);
   const [showZelleInput, setShowZelleInput] = useState(false);
-  const cleanZelle = zelleContact.trim();
+  const formatZelle = (value) => {
+    const v = value.trim();
+    if (v.includes("@") || /[a-z]/i.test(v)) return v;
+    const d = v.replace(/\D/g, "");
+    const n = d.length === 11 && d[0] === "1" ? d.slice(1) : d;
+    if (n.length !== 10) return v;
+    return `${d.length === 11 ? "+1 " : ""}(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
+  };
+  const cleanZelle = formatZelle(zelleContact);
   const isValidZelle = (value) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ||
     /^\+?[\d\s().-]{10,15}$/.test(value.trim());
@@ -651,7 +659,7 @@ function Summary({
               {showVenmoInput && (
                 <InputField
                   label="Venmo username"
-                  description="Shows a Settle on Venmo button with each amount filled in."
+                  description="TabbySplit will never ask for your Venmo password."
                   placeholder="@username"
                   name="venmo-handle"
                   value={draftVenmo}
@@ -666,7 +674,6 @@ function Summary({
               {showZelleInput && (
                 <InputField
                   label="Zelle phone or email"
-                  description="Shown with a copy button so people can send it from their bank app."
                   placeholder="name@example.com or 555-123-4567"
                   name="zelle-contact"
                   value={draftZelle}
@@ -704,7 +711,7 @@ function Summary({
                 } else {
                   setPayerIdx(Number(draftPayer));
                   setVenmoHandle(showVenmoInput ? draftVenmoClean : "");
-                  setZelleContact(showZelleInput ? draftZelleClean : "");
+                  setZelleContact(showZelleInput ? formatZelle(draftZelleClean) : "");
                 }
                 setPaymentModalOpen(false);
               }}

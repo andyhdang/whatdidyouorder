@@ -297,7 +297,7 @@ function Items({
             </div>
           )}
           <div style={{ display: "flex", gap: "1em", marginTop: "2.5em", justifyContent: "flex-end" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label={editingItemIndex === null ? "Add Item(s)" : "Save"} onClick={saveItem} />
           </div>
         </div>
@@ -326,7 +326,7 @@ function Items({
             <Pill label="Proportionally" selected={tipCalc === "proportional"} onClick={() => setTipCalc("proportional")} />
           </div>
           <div style={{ display: "flex", gap: "1em", justifyContent: "flex-end", marginTop: "2em" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label="Add Tax & Tip" onClick={closeModal} />
           </div>
         </div>
@@ -339,7 +339,7 @@ function Items({
           <InputField label="Fee name" placeholder="e.g. Biscuit making service fee" name="feeName" value={feeName} onChange={(event) => setFeeName(event.target.value)} />
           <InputField label="Fee amount" placeholder="e.g. 4.99" name="feeAmount" type="number" value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} onEnter={addFee} />
           <div style={{ display: "flex", gap: "1em", justifyContent: "flex-end", marginTop: "1.5em" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label="Add Fee" onClick={addFee} />
           </div>
         </div>

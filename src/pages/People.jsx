@@ -241,7 +241,7 @@ function People({
                     <Button
                       label="Cancel"
                       onClick={handleCloseEdit}
-                      className="custom-btn tertiary"
+                      className="tertiary"
                     />
                     <Button
                       label="Save"
@@ -284,7 +284,7 @@ function People({
           >
             <Button
               label="Cancel"
-              className="secondary"
+              className="tertiary"
               onClick={() => {
                 setIsAddModalOpen(false);
                 setName("");

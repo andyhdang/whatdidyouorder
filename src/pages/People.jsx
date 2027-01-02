@@ -33,6 +33,8 @@ function People({
   setPeople,
   emojis,
   setEmojis,
+  payerIdx = null,
+  setPayerIdx,
   setActiveTab,
   isSupabaseConfigured = false,
   sharedJoinCode,
@@ -66,6 +68,10 @@ function People({
   const handleRemove = (idx) => {
     setPeople(people.filter((_, i) => i !== idx));
     setEmojis(emojis.filter((_, i) => i !== idx));
+    if (setPayerIdx && payerIdx !== null) {
+      if (payerIdx === idx) setPayerIdx(null);
+      else if (payerIdx > idx) setPayerIdx(payerIdx - 1);
+    }
   };
 
   const openEditModal = (idx) => {

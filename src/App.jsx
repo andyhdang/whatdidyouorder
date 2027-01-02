@@ -103,6 +103,8 @@ function App() {
   const [tipMode, setTipMode] = useState("percent");
   const [tipPreset, setTipPreset] = useState(0);
   const [venmoHandle, setVenmoHandle] = useState("");
+  const [payerIdx, setPayerIdx] = useState(null);
+  const [zelleContact, setZelleContact] = useState("");
 
   const sharedState = {
     people,
@@ -118,6 +120,8 @@ function App() {
     tipAmountInput,
     customTipPercentInput,
     venmoHandle,
+    payerIdx,
+    zelleContact,
   };
 
   const applySharedState = useCallback((state) => {
@@ -133,6 +137,8 @@ function App() {
     if (state.tipPreset !== undefined) setTipPreset(state.tipPreset);
     if (state.tipAmountInput !== undefined) setTipAmountInput(state.tipAmountInput);
     if (typeof state.venmoHandle === "string") setVenmoHandle(state.venmoHandle);
+    if (state.payerIdx !== undefined) setPayerIdx(state.payerIdx);
+    if (typeof state.zelleContact === "string") setZelleContact(state.zelleContact);
     if (state.customTipPercentInput !== undefined) {
       setCustomTipPercentInput(state.customTipPercentInput);
     }
@@ -383,6 +389,8 @@ function App() {
               setPeople={setPeople}
               emojis={emojis}
               setEmojis={setEmojis}
+              payerIdx={payerIdx}
+              setPayerIdx={setPayerIdx}
               setActiveTab={setActiveTab}
               isSupabaseConfigured={isSupabaseConfigured}
               sharedJoinCode={sharedSplit?.join_code}
@@ -419,7 +427,11 @@ function App() {
               tipAmountInput={tipAmountInput}
               customTipPercentInput={customTipPercentInput}
               venmoHandle={venmoHandle}
+              payerIdx={payerIdx}
+              setPayerIdx={setPayerIdx}
               setVenmoHandle={setVenmoHandle}
+              zelleContact={zelleContact}
+              setZelleContact={setZelleContact}
               isSupabaseConfigured={isSupabaseConfigured}
               sharedJoinUrl={sharedJoinUrl}
               summaryShareUrl={summaryShareUrl}

@@ -28,7 +28,7 @@ function SharedSplitModal({
 
   return (
     <Modal open={open} onClose={busy ? undefined : onClose}>
-      <div style={{ padding: "1.5em", minWidth: 280, maxWidth: 360 }}>
+      <div style={{ padding: "1.5em" }}>
         <h3 style={{ marginTop: 0 }}>
           {isJoin ? "Join a shared split" : "Share this split live"}
         </h3>

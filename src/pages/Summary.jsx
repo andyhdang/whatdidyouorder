@@ -487,13 +487,30 @@ function Summary({
 
   const cleanVenmoHandle = venmoHandle.trim().replace(/^@+/, "");
   const validVenmoHandle = /^[A-Za-z0-9_-]{5,30}$/.test(cleanVenmoHandle);
-  const venmoPayUrl = (amount, itemsOwed = []) => {
+  const venmoParams = (amount, itemsOwed = []) => {
     const suffix = " (TabbySplit)";
     let names = itemsOwed.map((i) => i.name).filter(Boolean).join(", ");
     const max = 250 - suffix.length;
     if (names.length > max) names = `${names.slice(0, max - 3).trimEnd()}...`;
     const note = names ? `${names}${suffix}` : "Bill split via TabbySplit";
-    return `https://venmo.com/${encodeURIComponent(cleanVenmoHandle)}?txn=pay&amount=${amount.toFixed(2)}&note=${encodeURIComponent(note)}`;
+    return `txn=pay&recipients=${encodeURIComponent(cleanVenmoHandle)}&amount=${amount.toFixed(2)}&note=${encodeURIComponent(note)}`;
+  };
+  const venmoWebUrl = (amount, itemsOwed) =>
+    `https://account.venmo.com/pay?${venmoParams(amount, itemsOwed)}`;
+  const venmoAppUrl = (amount, itemsOwed) =>
+    `venmo://paycharge?${venmoParams(amount, itemsOwed)}`;
+  const openVenmo = (event, amount, itemsOwed) => {
+    if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+    // On mobile, try the Venmo app first and fall back to the web page if it doesn't open.
+    event.preventDefault();
+    const fallback = setTimeout(() => {
+      if (!document.hidden) window.location.href = venmoWebUrl(amount, itemsOwed);
+    }, 1500);
+    const cancel = () => {
+      if (document.hidden) clearTimeout(fallback);
+    };
+    document.addEventListener("visibilitychange", cancel, { once: true });
+    window.location.href = venmoAppUrl(amount, itemsOwed);
   };
 
 
@@ -836,7 +853,10 @@ function Summary({
                 idx !== payerIdx && (
                 <div style={{ marginTop: "0.75em" }}>
                   <a
-                    href={venmoPayUrl(personTotalOwed, itemsOwed)}
+                    href={venmoWebUrl(personTotalOwed, itemsOwed)}
+                    onClick={(event) =>
+                      openVenmo(event, personTotalOwed, itemsOwed)
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="venmo-btn"

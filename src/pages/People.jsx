@@ -10,29 +10,15 @@ import QrcodeIcon from "../assets/icons/QrcodeIcon";
 import LinkIcon from "../assets/icons/LinkIcon";
 import ShareUrlQRCode from "../components/ShareUrlQRCode";
 import Snackbar from "../components/Snackbar/Snackbar";
-
-const EMOJIS = [
-  "🐱",
-  "😺",
-  "😸",
-  "😹",
-  "😻",
-  "😼",
-  "😽",
-  "🙀",
-  "😿",
-  "😾",
-  "🐈",
-  "🐈‍⬛",
-  "🧶",
-  "🐾",
-];
+import { pickEmojis } from "../emojis";
 
 function People({
   people,
   setPeople,
   emojis,
   setEmojis,
+  payerIdx = null,
+  setPayerIdx,
   setActiveTab,
   isSupabaseConfigured = false,
   sharedJoinCode,
@@ -41,6 +27,7 @@ function People({
   onCopyLiveShare,
 }) {
   const [name, setName] = useState("");
+  const [deleteIdx, setDeleteIdx] = useState(null);
   const [editIdx, setEditIdx] = useState(null);
   const [editName, setEditName] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -53,9 +40,7 @@ function People({
         .split(",")
         .map((n) => n.trim())
         .filter((n) => n);
-      const newEmojis = names.map(
-        () => EMOJIS[Math.floor(Math.random() * EMOJIS.length)]
-      );
+      const newEmojis = pickEmojis(names.length, emojis);
       setPeople([...people, ...names]);
       setEmojis([...emojis, ...newEmojis]);
       setName("");
@@ -66,6 +51,10 @@ function People({
   const handleRemove = (idx) => {
     setPeople(people.filter((_, i) => i !== idx));
     setEmojis(emojis.filter((_, i) => i !== idx));
+    if (setPayerIdx && payerIdx !== null) {
+      if (payerIdx === idx) setPayerIdx(null);
+      else if (payerIdx > idx) setPayerIdx(payerIdx - 1);
+    }
   };
 
   const openEditModal = (idx) => {
@@ -208,7 +197,7 @@ function People({
                       title="Delete"
                     />
                   }
-                  onClick={() => handleRemove(idx)}
+                  onClick={() => setDeleteIdx(idx)}
                   aria-label={`Remove ${person}`}
                   className="icon-btn custom-btn secondary"
                   title="Delete Name"
@@ -235,7 +224,7 @@ function People({
                     <Button
                       label="Cancel"
                       onClick={handleCloseEdit}
-                      className="custom-btn tertiary"
+                      className="tertiary"
                     />
                     <Button
                       label="Save"
@@ -278,7 +267,7 @@ function People({
           >
             <Button
               label="Cancel"
-              className="secondary"
+              className="tertiary"
               onClick={() => {
                 setIsAddModalOpen(false);
                 setName("");
@@ -319,6 +308,25 @@ function People({
         type={snackbar.type}
         onClose={() => setSnackbar((current) => ({ ...current, open: false }))}
       />
+      <Modal open={deleteIdx !== null} onClose={() => setDeleteIdx(null)}>
+        <div>
+          <h3>Delete Person?</h3>
+          <p>
+            Are you sure you want to delete <strong>{people[deleteIdx]}</strong>?
+            This can't be undone.
+          </p>
+          <div style={{ display: "flex", gap: "0.25em", marginTop: "1.5em", justifyContent: "flex-end" }}>
+            <Button label="Cancel" className="tertiary" onClick={() => setDeleteIdx(null)} />
+            <Button
+              label="Delete"
+              onClick={() => {
+                handleRemove(deleteIdx);
+                setDeleteIdx(null);
+              }}
+            />
+          </div>
+        </div>
+      </Modal>
     </main>
   );
 }

@@ -64,3 +64,105 @@
   font-size: 1em;
   margin-bottom: 1em;
 }
+
+.venmo-btn {
+  display: inline-block;
+  padding: 0.6em 1.2em;
+  border-radius: 8px;
+  background: #008cff;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.venmo-btn:hover,
+.venmo-btn:focus-visible {
+  background: #0074d4;
+  color: #fff;
+}
+
+.summary-page .custom-card-list {
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+  text-align: left;
+}
+
+.summary-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75em;
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1em;
+  padding: 0.25em 0;
+}
+
+.summary-line > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-note {
+  opacity: 0.6;
+  font-size: 0.85em;
+}
+
+.summary-breakdown {
+  border-top: 1px solid var(--card-border);
+  padding-top: 0.5em;
+}
+
+.summary-total {
+  margin-top: 0.25em;
+  display: flex;
+}
+
+.payer-picker {
+  max-width: 420px;
+  margin: 1em auto;
+  text-align: left;
+}
+
+.payer-picker select {
+  width: 100%;
+}
+
+.settle-panel {
+  max-width: 420px;
+  margin: 1em auto;
+  padding: 1em 1.25em;
+  text-align: left;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.settle-panel-header {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  margin-bottom: 0.75em;
+}
+
+.copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.35em 0.6em;
+  margin: -0.35em -0.6em;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.copy-chip:hover,
+.copy-chip:focus-visible {
+  background: var(--brand-weaker);
+  color: var(--brand-strong);
+}

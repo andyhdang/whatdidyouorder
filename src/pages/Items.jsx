@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CheckIcon } from "@heroicons/react/24/solid";
 import InputField from "../components/InputField/InputField";
 import Button from "../components/Button/Button";
@@ -36,6 +36,7 @@ function Items({
   setActiveTab,
 }) {
   const [activeModal, setActiveModal] = useState(null);
+  const [deleteItemIndex, setDeleteItemIndex] = useState(null);
   const [editingItemIndex, setEditingItemIndex] = useState(null);
   const [itemName, setItemName] = useState("");
   const [itemPrice, setItemPrice] = useState("");
@@ -43,6 +44,7 @@ function Items({
   const [itemTaxable, setItemTaxable] = useState(true);
   const [feeName, setFeeName] = useState("");
   const [feeAmount, setFeeAmount] = useState("");
+  const [feeSplit, setFeeSplit] = useState("proportional");
 
   const subtotal = items.reduce(
     (sum, item) => sum + (parseFloat(item.price) || 0),
@@ -95,6 +97,7 @@ function Items({
     setItemTaxable(true);
     setFeeName("");
     setFeeAmount("");
+    setFeeSplit("proportional");
   };
 
   const openItemModal = (index = null) => {
@@ -162,17 +165,18 @@ function Items({
 
   const addFee = () => {
     if (!feeName.trim() || !feeAmount.trim()) return;
-    setFees([...fees, { name: feeName.trim(), amount: feeAmount.trim() }]);
+    setFees([...fees, { name: feeName.trim(), amount: feeAmount.trim(), split: feeSplit }]);
     closeModal();
   };
 
-  const adjustmentRow = (label, amount, onEdit, onDelete) => (
+  const adjustmentRow = (label, amount, onEdit, onDelete, badge) => (
     <Card key={label} heading={null} button={null} className="custom-card-list">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
           <span style={{ fontSize: "1.1rem", fontWeight: 600 }}>{label}</span>
           <span style={{ fontSize: "0.95rem", color: "var(--neutral-weak)" }}>
             ${amount.toFixed(2)}
+            {badge && <Label>{badge}</Label>}
           </span>
         </div>
         <div style={{ display: "flex", gap: "0.5em" }}>
@@ -206,15 +210,26 @@ function Items({
           className="primary"
           onClick={() => openItemModal()}
         />
-        <Button label="Tax & Tip" className="secondary" onClick={() => setActiveModal("tax-tip")} />
-        <Button label="Fees" className="secondary" onClick={() => setActiveModal("fees")} />
+        <Button label="Add Tax & Tip" className="secondary" onClick={() => setActiveModal("tax-tip")} />
+        <Button label="Add Fees" className="secondary" onClick={() => setActiveModal("fees")} />
       </div>
 
       <div style={{ marginTop: "1.5em" }}>
         {items.map((item, index) => (
           <Card key={`${item.name}-${index}`} heading={null} button={null} className="custom-card-list">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => openItemModal(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openItemModal(index);
+                  }
+                }}
+                style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1, cursor: "pointer", textAlign: "left" }}
+              >
                 <span style={{ fontSize: "1.1rem", fontWeight: 600 }}>{item.name}</span>
                 <span style={{ fontSize: "0.95rem", color: "var(--neutral-weak)" }}>
                   ${parseFloat(item.price).toFixed(2)}
@@ -223,7 +238,7 @@ function Items({
               </div>
               <div style={{ display: "flex", gap: "0.5em" }}>
                 <Button icon={<EditIcon width={20} height={20} style={{ color: "inherit" }} />} onClick={() => openItemModal(index)} aria-label={`Edit ${item.name}`} className="icon-btn custom-btn secondary" title="Edit item" />
-                <Button icon={<DeleteIcon width={20} height={20} style={{ color: "inherit" }} />} onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Delete ${item.name}`} className="icon-btn custom-btn secondary" title="Delete item" />
+                <Button icon={<DeleteIcon width={20} height={20} style={{ color: "inherit" }} />} onClick={() => setDeleteItemIndex(index)} aria-label={`Delete ${item.name}`} className="icon-btn custom-btn secondary" title="Delete item" />
               </div>
             </div>
           </Card>
@@ -249,20 +264,49 @@ function Items({
               setTipMode("amount");
               setTipAmountInput("");
               setTip("");
-            }
+            },
+            tipCalc === "proportional" ? "Split proportionally" : "Split evenly"
           )}
         {fees.map((fee, index) =>
           adjustmentRow(
             fee.name,
             parseFloat(fee.amount) || 0,
             () => setActiveModal("fees"),
-            () => setFees(fees.filter((_, feeIndex) => feeIndex !== index))
+            () => setFees(fees.filter((_, feeIndex) => feeIndex !== index)),
+            fee.split === "even" ? "Split evenly" : "Split proportionally"
           )
         )}
       </div>
 
-      <div style={{ marginTop: "2em", fontWeight: 600, fontSize: "1.1em" }}>
-        Grand Total: ${total.toFixed(2)}
+      <div style={{ marginTop: "2em" }}>
+        {items.length > 0 && (
+          <div style={{ fontWeight: 400, opacity: 0.6, marginBottom: "0.4em" }}>
+            Items: {items.length}
+            <br />
+            Subtotal: ${subtotal.toFixed(2)}
+            {hasTax && (
+              <>
+                <br />
+                Tax: ${taxAmount.toFixed(2)}
+              </>
+            )}
+            {hasTip && (
+              <>
+                <br />
+                Tip: ${totalTip.toFixed(2)}
+              </>
+            )}
+            {fees.map((fee, i) => (
+              <Fragment key={i}>
+                <br />
+                {fee.name}: ${(parseFloat(fee.amount) || 0).toFixed(2)}
+              </Fragment>
+            ))}
+          </div>
+        )}
+        <div style={{ fontWeight: 700, fontSize: "1.25em" }}>
+          Grand Total: ${total.toFixed(2)}
+        </div>
         {items.length > 0 && (
           <div style={{ display: "flex", justifyContent: "center", marginTop: "1em" }}>
             <Button label="Next: Add People" className="primary" onClick={() => { setActiveTab(2); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
@@ -297,7 +341,7 @@ function Items({
             </div>
           )}
           <div style={{ display: "flex", gap: "1em", marginTop: "2.5em", justifyContent: "flex-end" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label={editingItemIndex === null ? "Add Item(s)" : "Save"} onClick={saveItem} />
           </div>
         </div>
@@ -326,7 +370,7 @@ function Items({
             <Pill label="Proportionally" selected={tipCalc === "proportional"} onClick={() => setTipCalc("proportional")} />
           </div>
           <div style={{ display: "flex", gap: "1em", justifyContent: "flex-end", marginTop: "2em" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label="Add Tax & Tip" onClick={closeModal} />
           </div>
         </div>
@@ -338,9 +382,33 @@ function Items({
           <p className="description">Add service, delivery, or other fixed fees.</p>
           <InputField label="Fee name" placeholder="e.g. Biscuit making service fee" name="feeName" value={feeName} onChange={(event) => setFeeName(event.target.value)} />
           <InputField label="Fee amount" placeholder="e.g. 4.99" name="feeAmount" type="number" value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} onEnter={addFee} />
+          <label style={{ fontWeight: 500, display: "block", marginTop: "1.5em", textAlign: "left" }}>Fee calculation:</label>
+          <div style={{ display: "flex", gap: "0.25em", marginTop: "0.5em" }}>
+            <Pill label="Evenly" selected={feeSplit === "even"} onClick={() => setFeeSplit("even")} />
+            <Pill label="Proportionally" selected={feeSplit === "proportional"} onClick={() => setFeeSplit("proportional")} />
+          </div>
           <div style={{ display: "flex", gap: "1em", justifyContent: "flex-end", marginTop: "1.5em" }}>
-            <Button label="Cancel" onClick={closeModal} className="secondary" />
+            <Button label="Cancel" onClick={closeModal} className="tertiary" />
             <Button label="Add Fee" onClick={addFee} />
+          </div>
+        </div>
+      </Modal>
+      <Modal open={deleteItemIndex !== null} onClose={() => setDeleteItemIndex(null)}>
+        <div>
+          <h3>Delete Item?</h3>
+          <p>
+            Are you sure you want to delete{" "}
+            <strong>{items[deleteItemIndex]?.name}</strong>? This can't be undone.
+          </p>
+          <div style={{ display: "flex", gap: "0.25em", marginTop: "1.5em", justifyContent: "flex-end" }}>
+            <Button label="Cancel" onClick={() => setDeleteItemIndex(null)} className="tertiary" />
+            <Button
+              label="Delete"
+              onClick={() => {
+                setItems(items.filter((_, itemIndex) => itemIndex !== deleteItemIndex));
+                setDeleteItemIndex(null);
+              }}
+            />
           </div>
         </div>
       </Modal>

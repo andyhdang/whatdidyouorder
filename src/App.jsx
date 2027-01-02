@@ -1,3 +1,4 @@
+import { pickEmojis } from "./emojis";
 import { useState, useEffect, useRef, useCallback } from "react";
 import LZString from "lz-string";
 import { Analytics } from "@vercel/analytics/react";
@@ -10,7 +11,9 @@ import Summary from "./pages/Summary";
 import UploadReceipt from "./pages/UploadReceipt";
 import Card from "./components/Card/Card";
 import Footer from "./components/Footer/Footer";
-import SharedSplitModal from "./components/SharedSplitModal";
+import Modal from "./components/Modal/Modal";
+import Button from "./components/Button/Button";
+import InputField from "./components/InputField/InputField";
 import logo from "./assets/logos/logo.png";
 import logoBlurple from "./assets/logos/logo-blurple.png";
 import {
@@ -27,6 +30,7 @@ function App() {
   const [sharedSplit, setSharedSplit] = useState(null);
   const [sharedSplitModal, setSharedSplitModal] = useState(null);
   const [sharedSplitJoinCode, setSharedSplitJoinCode] = useState("");
+  const [sharedSplitName, setSharedSplitName] = useState("");
   const [sharedSplitError, setSharedSplitError] = useState("");
   const [sharedSplitBusy, setSharedSplitBusy] = useState(false);
   const remoteStateRef = useRef("");
@@ -48,7 +52,14 @@ function App() {
         const raw = LZString.decompressFromEncodedURIComponent(compressed);
         if (raw) {
           const state = JSON.parse(raw);
-          if (state.people) setPeople(state.people);
+          if (state.people) {
+            setPeople(state.people);
+            setEmojis(
+              Array.isArray(state.emojis) && state.emojis.length
+                ? state.emojis
+                : pickEmojis(state.people.length)
+            );
+          }
           if (state.items) setItems(state.items);
           if (Array.isArray(state.fees)) setFees(state.fees);
           if (state.assignments) setAssignments(state.assignments);
@@ -102,6 +113,9 @@ function App() {
   const [tipCalc, setTipCalc] = useState("even");
   const [tipMode, setTipMode] = useState("percent");
   const [tipPreset, setTipPreset] = useState(0);
+  const [venmoHandle, setVenmoHandle] = useState("");
+  const [payerIdx, setPayerIdx] = useState(null);
+  const [zelleContact, setZelleContact] = useState("");
 
   const sharedState = {
     people,
@@ -116,6 +130,9 @@ function App() {
     tipPreset,
     tipAmountInput,
     customTipPercentInput,
+    venmoHandle,
+    payerIdx,
+    zelleContact,
   };
 
   const applySharedState = useCallback((state) => {
@@ -130,6 +147,9 @@ function App() {
     if (state.tipMode) setTipMode(state.tipMode);
     if (state.tipPreset !== undefined) setTipPreset(state.tipPreset);
     if (state.tipAmountInput !== undefined) setTipAmountInput(state.tipAmountInput);
+    if (typeof state.venmoHandle === "string") setVenmoHandle(state.venmoHandle);
+    if (state.payerIdx !== undefined) setPayerIdx(state.payerIdx);
+    if (typeof state.zelleContact === "string") setZelleContact(state.zelleContact);
     if (state.customTipPercentInput !== undefined) {
       setCustomTipPercentInput(state.customTipPercentInput);
     }
@@ -239,12 +259,16 @@ function App() {
         : {
             ...state,
             people: [...(state.people || []), normalizedName],
-            emojis: [...(state.emojis || []), "🐱"],
+            emojis: [
+              ...(state.emojis || []),
+              ...pickEmojis(1, state.emojis || []),
+            ],
           };
       remoteStateRef.current = JSON.stringify(state);
       applySharedState(nextState);
       setSharedSplit(split);
       setSharedSplitModal(null);
+      setSharedSplitName("");
       const destination = new URLSearchParams(window.location.search).get("tab");
       setActiveTab(destination === "summary" ? 4 : 3);
     } catch (error) {
@@ -252,6 +276,17 @@ function App() {
     } finally {
       setSharedSplitBusy(false);
     }
+  };
+
+  const isJoinModal = sharedSplitModal === "join";
+  const sharedSplitValid = isJoinModal
+    ? sharedSplitJoinCode.trim().length > 0 && sharedSplitName.trim().length > 0
+    : true;
+  const closeSharedSplitModal = () => {
+    if (sharedSplitBusy) return;
+    setSharedSplitError("");
+    setSharedSplitName("");
+    setSharedSplitModal(null);
   };
 
   const sharedJoinUrl = sharedSplit
@@ -380,6 +415,8 @@ function App() {
               setPeople={setPeople}
               emojis={emojis}
               setEmojis={setEmojis}
+              payerIdx={payerIdx}
+              setPayerIdx={setPayerIdx}
               setActiveTab={setActiveTab}
               isSupabaseConfigured={isSupabaseConfigured}
               sharedJoinCode={sharedSplit?.join_code}
@@ -394,6 +431,7 @@ function App() {
           {activeTab === 3 && (
             <Assign
               people={people}
+              emojis={emojis}
               items={items}
               assignments={assignments}
               setAssignments={setAssignments}
@@ -403,6 +441,7 @@ function App() {
           {activeTab === 4 && (
             <Summary
               people={people}
+              emojis={emojis}
               items={items}
               assignments={assignments}
               taxRate={taxRateNum}
@@ -415,6 +454,12 @@ function App() {
               fees={fees}
               tipAmountInput={tipAmountInput}
               customTipPercentInput={customTipPercentInput}
+              venmoHandle={venmoHandle}
+              payerIdx={payerIdx}
+              setPayerIdx={setPayerIdx}
+              setVenmoHandle={setVenmoHandle}
+              zelleContact={zelleContact}
+              setZelleContact={setZelleContact}
               isSupabaseConfigured={isSupabaseConfigured}
               sharedJoinUrl={sharedJoinUrl}
               summaryShareUrl={summaryShareUrl}
@@ -424,19 +469,83 @@ function App() {
         </Card>
       </div>
       <Footer />
-      <SharedSplitModal
+      <Modal
         open={Boolean(sharedSplitModal)}
-        mode={sharedSplitModal}
-        joinCode={sharedSplitJoinCode}
-        onClose={() => {
-          setSharedSplitError("");
-          setSharedSplitModal(null);
-        }}
-        onCreate={createLiveSplit}
-        onJoin={joinLiveSplit}
-        busy={sharedSplitBusy}
-        error={sharedSplitError}
-      />
+        onClose={closeSharedSplitModal}
+      >
+        <div style={{ padding: "1.5em" }}>
+          <h3 style={{ marginTop: 0 }}>
+            {isJoinModal ? "Join a shared split" : "Share this split live"}
+          </h3>
+          <p className="description">
+            {isJoinModal
+              ? "Enter your name, then choose the items you ordered. Everyone sees updates instantly."
+              : "Create a code to let friends choose the items they ordered together."}
+          </p>
+          {isJoinModal && (
+            <>
+              <InputField
+                label="Join code"
+                name="joinCode"
+                value={sharedSplitJoinCode}
+                onChange={(event) =>
+                  setSharedSplitJoinCode(
+                    event.target.value.toUpperCase().replace(/\s/g, "")
+                  )
+                }
+                placeholder="ABC123"
+                maxLength={6}
+              />
+              <InputField
+                label="Your name"
+                name="participantName"
+                value={sharedSplitName}
+                onChange={(event) => setSharedSplitName(event.target.value)}
+                placeholder="e.g. Garfield"
+                onEnter={() =>
+                  sharedSplitValid &&
+                  joinLiveSplit(sharedSplitJoinCode, sharedSplitName)
+                }
+              />
+            </>
+          )}
+          {sharedSplitError && (
+            <p role="alert" style={{ color: "var(--error, #b42318)" }}>
+              {sharedSplitError}
+            </p>
+          )}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: "0.75em",
+              marginTop: "1.5em",
+            }}
+          >
+            <Button
+              label="Cancel"
+              className="tertiary"
+              onClick={closeSharedSplitModal}
+              disabled={sharedSplitBusy}
+            />
+            <Button
+              label={
+                sharedSplitBusy
+                  ? "Working..."
+                  : isJoinModal
+                    ? "Join Split"
+                    : "Create Code"
+              }
+              onClick={() =>
+                isJoinModal
+                  ? joinLiveSplit(sharedSplitJoinCode, sharedSplitName)
+                  : createLiveSplit()
+              }
+              disabled={sharedSplitBusy || !sharedSplitValid}
+            />
+          </div>
+        </div>
+      </Modal>
       <Analytics />
     </main>
   );

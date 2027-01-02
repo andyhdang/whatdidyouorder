@@ -7,6 +7,7 @@ import Button from "../components/Button/Button";
 function Assign({
   items = [],
   people = [],
+  emojis = [],
   assignments = [],
   setAssignments,
   setActiveTab,
@@ -119,7 +120,7 @@ function Assign({
                     {people.map((person, personIdx) => (
                       <Pill
                         key={personIdx}
-                        label={person}
+                        label={`${emojis[personIdx] ? emojis[personIdx] + " " : ""}${person}`}
                         selected={assigned.includes(personIdx)}
                         onClick={() => handleTogglePerson(itemIdx, personIdx)}
                       />

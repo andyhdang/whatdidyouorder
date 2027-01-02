@@ -1,5 +1,6 @@
 import Card from "../components/Card/Card";
 import Button from "../components/Button/Button";
+import AddIcon from "../assets/icons/AddIcon";
 import CopyIcon from "../assets/icons/CopyIcon";
 import DownloadIcon from "../assets/icons/DownloadIcon";
 import LinkIcon from "../assets/icons/LinkIcon";
@@ -7,15 +8,18 @@ import QrcodeIcon from "../assets/icons/QrcodeIcon";
 import Modal from "../components/Modal/Modal";
 import Callout from "../components/Callout/Callout";
 import EmptyArea from "../components/EmptyArea/EmptyArea";
-import Label from "../components/Label/Label";
+import InputField from "../components/InputField/InputField";
+import EditIcon from "../assets/icons/EditIcon";
+import Pill from "../components/Pill/Pill";
 import * as XLSX from "xlsx-js-style";
 
 import ShareUrlQRCode from "../components/ShareUrlQRCode";
 import Snackbar from "../components/Snackbar/Snackbar";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 function Summary({
+  emojis = [],
   people = [],
   items = [],
   assignments = [],
@@ -29,6 +33,12 @@ function Summary({
   tipAmountInput = "",
   customTipPercentInput = "",
   tipMode = "percent", // add tipMode prop
+  venmoHandle = "",
+  payerIdx = null,
+  setPayerIdx,
+  setVenmoHandle,
+  zelleContact = "",
+  setZelleContact,
   isSupabaseConfigured = false,
   sharedJoinUrl,
   summaryShareUrl,
@@ -84,9 +94,11 @@ function Summary({
     }, 0)
   );
   const totalAssigned = personSubtotals.reduce((sum, value) => sum + value, 0);
-  const feePerPerson = personSubtotals.map((value) =>
-    totalAssigned ? (value / totalAssigned) * totalFees : 0
-  );
+  const feeShareFor = (fee, pIdx) => {
+    const amount = parseFloat(fee.amount) || 0;
+    if (fee.split === "even") return people.length ? amount / people.length : 0;
+    return totalAssigned ? (personSubtotals[pIdx] / totalAssigned) * amount : 0;
+  };
 
   // Calculate tip per person
   let tipPerPerson = Array(people.length).fill(0);
@@ -110,6 +122,8 @@ function Summary({
       totalAssigned ? (val / totalAssigned) * totalTip : 0
     );
   }
+
+  const effectiveTipPercent = subtotal > 0 ? (totalTip / subtotal) * 100 : 0;
 
   // Calculate what each person owes
   const personTotals = people.map((person, pIdx) => {
@@ -142,9 +156,20 @@ function Summary({
       personTip = tipPerPerson[pIdx] || 0;
       total += personTip;
     }
-    const personFee = feePerPerson[pIdx] || 0;
+    const feeShares = fees.map((f) => ({
+      name: f.name,
+      amount: feeShareFor(f, pIdx),
+    }));
+    const personFee = feeShares.reduce((sum, f) => sum + f.amount, 0);
     total += personFee;
-    return { person, itemsOwed, total, tip: personTip, fee: personFee };
+    return {
+      person,
+      itemsOwed,
+      total,
+      tip: personTip,
+      fee: personFee,
+      feeShares,
+    };
   });
 
   const grandTotal = personTotals.reduce((sum, p) => sum + p.total, 0);
@@ -184,7 +209,15 @@ function Summary({
     const allocationEndRow = allocationStartRow + Math.max(items.length - 1, 0);
     const totalsStartRow = allocationEndRow + 3;
     const tipRow = totalsStartRow + 2;
-    const feeRow = totalsStartRow + 3;
+    const feeCount = fees.length;
+    const feeRowStart = totalsStartRow + 3;
+    const grandTotalRow = feeRowStart + feeCount;
+    const totalColIndex = 4 + feeCount;
+    const totalCol = XLSX.utils.encode_col(totalColIndex);
+    const summaryColumns = Array.from(
+      { length: totalColIndex },
+      (_, index) => XLSX.utils.encode_col(index + 1)
+    );
     const taxRate = effectiveTaxRate / 100;
     const assignmentStartColumn = XLSX.utils.encode_col(5);
     const assignmentEndColumn = XLSX.utils.encode_col(
@@ -194,8 +227,18 @@ function Summary({
       ["Summary by TabbySplit.app"],
       [],
       ["SUMMARY"],
-      ["Person", "Subtotal", "Tax", "Tip", "Fees", "Total Owed"],
-      ...people.map((person) => [person, "", "", "", "", ""]),
+      [
+        "Person",
+        "Subtotal",
+        "Tax",
+        "Tip",
+        ...fees.map((fee) => fee.name),
+        "Total Owed",
+      ],
+      ...people.map((person) => [
+        person,
+        ...Array(totalColIndex).fill(""),
+      ]),
       [],
       ["ITEM ALLOCATIONS"],
       [
@@ -221,7 +264,7 @@ function Summary({
       ["Subtotal", ""],
       ["Tax", ""],
       ["Tip", totalTip],
-      ["Fees", totalFees],
+      ...fees.map((fee) => [fee.name, parseFloat(fee.amount) || 0]),
       ["Grand Total", ""],
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(rows);
@@ -318,15 +361,23 @@ function Summary({
         `SUMPRODUCT((${personColumn}$${allocationStartRow}:${personColumn}$${allocationEndRow}="X")*($C$${allocationStartRow}:$C$${allocationEndRow}="Yes")*$E$${allocationStartRow}:$E$${allocationEndRow})*${taxRate}`
       );
       setFormula(`D${sheetRow}`, tipFormula);
+      fees.forEach((fee, feeIndex) => {
+        setFormula(
+          `${XLSX.utils.encode_col(4 + feeIndex)}${sheetRow}`,
+          fee.split === "even"
+            ? `$B$${feeRowStart + feeIndex}/${people.length}`
+            : `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRowStart + feeIndex})`
+        );
+      });
+      const feeColumns = summaryColumns.slice(3, -1);
       setFormula(
-        `E${sheetRow}`,
-        `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRow})`
+        `${totalCol}${sheetRow}`,
+        ["B", "C", "D", ...feeColumns].map((column) => `${column}${sheetRow}`).join("+")
       );
-      setFormula(`F${sheetRow}`, `B${sheetRow}+C${sheetRow}+D${sheetRow}+E${sheetRow}`);
-      ["B", "C", "D", "E", "F"].forEach((column) =>
+      summaryColumns.forEach((column) =>
         setStyle(`${column}${sheetRow}`, currencyStyle)
       );
-      setStyle(`F${sheetRow}`, totalOwedStyle);
+      setStyle(`${totalCol}${sheetRow}`, totalOwedStyle);
       setStyle(`A${sheetRow}`, bodyStyle);
     });
     setFormula(
@@ -338,13 +389,13 @@ function Summary({
       `SUM($C$${summaryStartRow}:$C$${summaryEndRow})`
     );
     setFormula(
-      `B${totalsStartRow + 4}`,
-      `SUM($F$${summaryStartRow}:$F$${summaryEndRow})`
+      `B${grandTotalRow}`,
+      `SUM($${totalCol}$${summaryStartRow}:$${totalCol}$${summaryEndRow})`
     );
 
     const lastColumn = assignmentEndColumn;
     worksheet["!merges"] = [
-      { s: { r: 2, c: 0 }, e: { r: 2, c: 5 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: totalColIndex } },
       {
         s: { r: allocationTitleRow - 1, c: 0 },
         e: { r: allocationTitleRow - 1, c: lastColumn.charCodeAt(0) - 65 },
@@ -356,7 +407,7 @@ function Summary({
     setStyle(`A${allocationTitleRow}`, allocationSectionStyle);
     [4, allocationHeaderRow].forEach((rowNumber) => {
       const endColumn =
-        rowNumber === 4 ? 5 : lastColumn.charCodeAt(0) - 65;
+        rowNumber === 4 ? totalColIndex : lastColumn.charCodeAt(0) - 65;
       for (let column = 0; column <= endColumn; column += 1) {
         setStyle(
           `${XLSX.utils.encode_col(column)}${rowNumber}`,
@@ -365,7 +416,7 @@ function Summary({
       }
     });
     setStyle("A1", titleStyle);
-    for (let rowNumber = totalsStartRow; rowNumber <= totalsStartRow + 4; rowNumber += 1) {
+    for (let rowNumber = totalsStartRow; rowNumber <= grandTotalRow; rowNumber += 1) {
       setStyle(`A${rowNumber}`, {
         font: { name: "DM Sans", bold: true, color: { rgb: "FF666666" } },
       });
@@ -376,8 +427,10 @@ function Summary({
       { wch: 14 },
       { wch: 13.88 },
       { wch: 14.63 },
-      { wch: 14.63 },
-      ...people.map(() => ({ wch: 14 })),
+      ...Array.from(
+        { length: Math.max(people.length + 1, feeCount + 1) },
+        () => ({ wch: 14.63 })
+      ),
     ];
 
     const workbook = XLSX.utils.book_new();
@@ -432,12 +485,75 @@ function Summary({
     setSnackbarOpen(true);
   };
 
+  const cleanVenmoHandle = venmoHandle.trim().replace(/^@+/, "");
+  const validVenmoHandle = /^[A-Za-z0-9_-]{5,30}$/.test(cleanVenmoHandle);
+  const venmoParams = (amount, itemsOwed = []) => {
+    const suffix = " (TabbySplit)";
+    let names = itemsOwed.map((i) => i.name).filter(Boolean).join(", ");
+    const max = 250 - suffix.length;
+    if (names.length > max) names = `${names.slice(0, max - 3).trimEnd()}...`;
+    const note = names ? `${names}${suffix}` : "Bill split via TabbySplit";
+    return `txn=pay&recipients=${encodeURIComponent(cleanVenmoHandle)}&amount=${amount.toFixed(2)}&note=${encodeURIComponent(note)}`;
+  };
+  const venmoWebUrl = (amount, itemsOwed) =>
+    `https://account.venmo.com/pay?${venmoParams(amount, itemsOwed)}`;
+  const venmoAppUrl = (amount, itemsOwed) =>
+    `venmo://paycharge?${venmoParams(amount, itemsOwed)}`;
+  const openVenmo = (event, amount, itemsOwed) => {
+    if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+    // On mobile, try the Venmo app first and fall back to the web page if it doesn't open.
+    event.preventDefault();
+    const fallback = setTimeout(() => {
+      if (!document.hidden) window.location.href = venmoWebUrl(amount, itemsOwed);
+    }, 1500);
+    const cancel = () => {
+      if (document.hidden) clearTimeout(fallback);
+    };
+    document.addEventListener("visibilitychange", cancel, { once: true });
+    window.location.href = venmoAppUrl(amount, itemsOwed);
+  };
+
+
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [draftPayer, setDraftPayer] = useState("");
+  const [draftVenmo, setDraftVenmo] = useState("");
+  const [draftZelle, setDraftZelle] = useState("");
+  const [showVenmoInput, setShowVenmoInput] = useState(false);
+  const [showZelleInput, setShowZelleInput] = useState(false);
+  const formatZelle = (value) => {
+    const v = value.trim();
+    if (v.includes("@") || /[a-z]/i.test(v)) return v;
+    const d = v.replace(/\D/g, "");
+    const n = d.length === 11 && d[0] === "1" ? d.slice(1) : d;
+    if (n.length !== 10) return v;
+    return `${d.length === 11 ? "+1 " : ""}(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
+  };
+  const cleanZelle = formatZelle(zelleContact);
+  const isValidZelle = (value) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ||
+    /^\+?[\d\s().-]{10,15}$/.test(value.trim());
+  const validZelle = isValidZelle(cleanZelle);
+  const draftZelleClean = draftZelle.trim();
+  const draftVenmoClean = draftVenmo.trim().replace(/^@+/, "");
+  const draftVenmoValid = /^[A-Za-z0-9_-]{5,30}$/.test(draftVenmoClean);
+  const draftInvalid =
+    (showVenmoInput && draftVenmoClean !== "" && !draftVenmoValid) ||
+    (showZelleInput && draftZelleClean !== "" && !isValidZelle(draftZelleClean));
+  const openPaymentModal = () => {
+    setDraftPayer(people[payerIdx] === undefined ? "" : String(payerIdx));
+    setDraftVenmo(venmoHandle);
+    setDraftZelle(zelleContact);
+    setShowVenmoInput(validVenmoHandle);
+    setShowZelleInput(validZelle);
+    setPaymentModalOpen(true);
+  };
+
   return (
-    <main>
+    <main className="summary-page">
       <h2>Summary</h2>
       <Modal open={welcomeModalOpen} onClose={() => setWelcomeModalOpen(false)}>
         <div
-          style={{ padding: "2em 1.5em", textAlign: "center", maxWidth: 320 }}
+          style={{ padding: "2em 1.5em", textAlign: "center" }}
         >
           <h3 style={{ marginTop: 0 }}>
             Tabby did the math to split your bill. Let's see the damage!
@@ -447,6 +563,185 @@ function Summary({
             onClick={() => setWelcomeModalOpen(false)}
             style={{ marginTop: 24 }}
           />
+        </div>
+      </Modal>
+      {people[payerIdx] !== undefined ? (
+        <div className="settle-panel">
+          <div className="settle-panel-header">
+            <button
+              type="button"
+              className="copy-chip"
+              aria-label="Edit settling methods"
+              title="Edit settling methods"
+              onClick={openPaymentModal}
+            >
+              Settle up
+              <EditIcon size={16} color="currentColor" />
+            </button>
+          </div>
+          <div className="summary-line">
+            <span>Paid by</span>
+            <strong>{people[payerIdx]}</strong>
+          </div>
+          {validVenmoHandle && (
+            <div className="summary-line">
+              <span>Venmo</span>
+              <button
+                type="button"
+                className="copy-chip"
+                aria-label={`Copy Venmo @${cleanVenmoHandle}`}
+                title="Copy Venmo"
+                onClick={() => {
+                  navigator.clipboard.writeText(`@${cleanVenmoHandle}`);
+                  setSnackbarType("success");
+                  setSnackbarMsg("Venmo username copied!");
+                  setSnackbarOpen(true);
+                }}
+              >
+                <strong>@{cleanVenmoHandle}</strong>
+                <CopyIcon size={16} />
+              </button>
+            </div>
+          )}
+          {validZelle && (
+            <div className="summary-line">
+              <span>Zelle</span>
+              <button
+                type="button"
+                className="copy-chip"
+                aria-label={`Copy Zelle ${cleanZelle}`}
+                title="Copy Zelle"
+                onClick={() => {
+                  navigator.clipboard.writeText(cleanZelle);
+                  setSnackbarType("success");
+                  setSnackbarMsg("Zelle contact copied!");
+                  setSnackbarOpen(true);
+                }}
+              >
+                <strong>{cleanZelle}</strong>
+                <CopyIcon size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        people.length > 0 &&
+        setPayerIdx && (
+          <Button
+            label="Add Settle Methods"
+            icon={<AddIcon width={20} height={20} style={{ color: "inherit" }} />}
+            className="secondary"
+            onClick={openPaymentModal}
+            style={{ margin: "1em 0" }}
+          />
+        )
+      )}
+      <Modal open={paymentModalOpen} onClose={() => setPaymentModalOpen(false)}>
+        <div
+          style={{ padding: "1.5em", textAlign: "left" }}
+        >
+          <h3 style={{ marginTop: 0 }}>How should people settle up with you?</h3>
+          <div id="payer-label" className="input-label">
+            Who paid the bill?
+          </div>
+          <div
+            role="group"
+            aria-labelledby="payer-label"
+            style={{ marginBottom: "1em" }}
+          >
+            {people.map((person, i) => (
+              <Pill
+                key={i}
+                label={`${emojis[i] ? emojis[i] + " " : ""}${person}`}
+                selected={draftPayer === String(i)}
+                onClick={() =>
+                  setDraftPayer(draftPayer === String(i) ? "" : String(i))
+                }
+              />
+            ))}
+          </div>
+          {draftPayer !== "" && (
+            <>
+              <div className="input-label">Add a way to pay (optional)</div>
+              <div style={{ marginBottom: "0.5em" }}>
+                <Pill
+                  label="Venmo"
+                  selected={showVenmoInput}
+                  onClick={() => {
+                    if (showVenmoInput) setDraftVenmo("");
+                    setShowVenmoInput(!showVenmoInput);
+                  }}
+                />
+                <Pill
+                  label="Zelle"
+                  selected={showZelleInput}
+                  onClick={() => {
+                    if (showZelleInput) setDraftZelle("");
+                    setShowZelleInput(!showZelleInput);
+                  }}
+                />
+              </div>
+              {showVenmoInput && (
+                <InputField
+                  label="Venmo username"
+                  description="TabbySplit will never ask for your Venmo password."
+                  placeholder="@username"
+                  name="venmo-handle"
+                  value={draftVenmo}
+                  onChange={(e) => setDraftVenmo(e.target.value)}
+                  error={
+                    draftVenmoClean && !draftVenmoValid
+                      ? "Enter a valid Venmo username (5-30 letters, numbers, - or _)"
+                      : undefined
+                  }
+                />
+              )}
+              {showZelleInput && (
+                <InputField
+                  label="Zelle phone or email"
+                  placeholder="name@example.com or 555-123-4567"
+                  name="zelle-contact"
+                  value={draftZelle}
+                  onChange={(e) => setDraftZelle(e.target.value)}
+                  error={
+                    draftZelleClean && !isValidZelle(draftZelleClean)
+                      ? "Enter a valid email or phone number"
+                      : undefined
+                  }
+                />
+              )}
+            </>
+          )}
+          <div
+            style={{
+              display: "flex",
+              gap: "0.25em",
+              marginTop: "1.5em",
+              justifyContent: "flex-end",
+            }}
+          >
+            <Button
+              label="Cancel"
+              className="tertiary"
+              onClick={() => setPaymentModalOpen(false)}
+            />
+            <Button
+              label="Save"
+              disabled={draftPayer !== "" && draftInvalid}
+              onClick={() => {
+                if (draftPayer === "") {
+                  setPayerIdx(null);
+                  setVenmoHandle("");
+                  setZelleContact("");
+                } else {
+                  setPayerIdx(Number(draftPayer));
+                  setVenmoHandle(showVenmoInput ? draftVenmoClean : "");
+                  setZelleContact(showZelleInput ? formatZelle(draftZelleClean) : "");
+                }
+                setPaymentModalOpen(false);
+              }}
+            />
+          </div>
         </div>
       </Modal>
       {/* Alert dialog shown instead of Callout for shared URL message */}
@@ -464,7 +759,7 @@ function Summary({
             Not all items have been assigned to a person
           </Callout>
         )}
-      {personTotals.map(({ person, itemsOwed, tip, fee }, idx) => {
+      {personTotals.map(({ person, itemsOwed, tip, fee, feeShares }, idx) => {
         const personSubtotal = itemsOwed.reduce(
           (sum, item) => sum + item.base,
           0
@@ -474,42 +769,72 @@ function Summary({
         return (
           <Card
             key={idx}
-            heading={person}
+            heading={`${emojis[idx] ? emojis[idx] + " " : ""}${person}`}
             className="custom-card-list"
           >
-            <ul style={{ paddingLeft: 0, listStyle: "none" }}>
+            <ul className="summary-lines">
               {itemsOwed.map((item, i) => (
-                <li key={i} style={{ marginBottom: "0.5em" }}>
-                  {item.name}: ${item.base.toFixed(2)}
-                  {!item.taxable && <Label>Tax-exempt</Label>}
-                  {item.splitWith > 1
-                    ? ` (split with ${item.splitWith} people)`
-                    : ""}
+                <li key={i} className="summary-line">
+                  <span>
+                    {item.name}
+                    {(!item.taxable || item.splitWith > 1) && (
+                      <span className="summary-note">
+                        {" "}
+                        {[
+                          !item.taxable && "tax-exempt",
+                          item.splitWith > 1 && `split ${item.splitWith} ways`,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
+                    )}
+                  </span>
+                  <span>${item.base.toFixed(2)}</span>
                 </li>
               ))}
             </ul>
-            <div style={{ fontWeight: 600, marginTop: "1em" }}>
-              Subtotal: ${personSubtotal.toFixed(2)}
-              <br />
-              Tax ({effectiveTaxRate.toFixed(2)}%): ${personTax.toFixed(2)}
-              <br />
-              Tip: $
-              {tipCalc === "even"
-                ? (totalTip / people.length).toFixed(2)
-                : tip.toFixed(2)}
-              <br />
-              Fees: ${fee.toFixed(2)}
-              <br />
-              <span
-                className="text-highlight"
-                style={{ display: "inline-flex", alignItems: "center", gap: "0.5em" }}
-              >
-                Total Owed: ${personTotalOwed.toFixed(2)}
-                <Button
-                  icon={<CopyIcon size={18} />}
-                  iconButton
-                  className="secondary"
-                  aria-label={`Copy ${person}'s amount owed`}
+            <div className="summary-lines summary-breakdown">
+              <div className="summary-line">
+                <span>Subtotal</span>
+                <span>${personSubtotal.toFixed(2)}</span>
+              </div>
+              <div className="summary-line">
+                <span>Tax ({effectiveTaxRate.toFixed(2)}%)</span>
+                <span>${personTax.toFixed(2)}</span>
+              </div>
+              <div className="summary-line">
+                <span>
+                  Tip ({effectiveTipPercent.toFixed(2)}%)
+                  <span className="summary-note">
+                    {" "}
+                    split {tipCalc === "even" ? "evenly" : "proportionally"}
+                  </span>
+                </span>
+                <span>
+                  $
+                  {tipCalc === "even"
+                    ? (totalTip / people.length).toFixed(2)
+                    : tip.toFixed(2)}
+                </span>
+              </div>
+              {feeShares.map((feeShare, i) => (
+                <div key={i} className="summary-line">
+                  <span>
+                    {feeShare.name}
+                    <span className="summary-note">
+                      {" "}
+                      split {fees[i]?.split === "even" ? "evenly" : "proportionally"}
+                    </span>
+                  </span>
+                  <span>${feeShare.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="summary-line summary-total text-highlight">
+                <span>Total owed</span>
+                <button
+                  type="button"
+                  className="copy-chip"
+                  aria-label={`Copy ${person}'s amount owed $${personTotalOwed.toFixed(2)}`}
                   title="Copy amount owed"
                   onClick={() => {
                     const amountOwed = `$${personTotalOwed.toFixed(2)}`;
@@ -517,30 +842,51 @@ function Summary({
                     setSnackbarMsg(`${amountOwed} copied for ${person}!`);
                     setSnackbarOpen(true);
                   }}
-                />
-              </span>
+                >
+                  ${personTotalOwed.toFixed(2)}
+                  <CopyIcon size={18} />
+                </button>
+              </div>
+              {people[payerIdx] !== undefined &&
+                validVenmoHandle &&
+                personTotalOwed > 0 &&
+                idx !== payerIdx && (
+                <div style={{ marginTop: "0.75em" }}>
+                  <a
+                    href={venmoWebUrl(personTotalOwed, itemsOwed)}
+                    onClick={(event) =>
+                      openVenmo(event, personTotalOwed, itemsOwed)
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="venmo-btn"
+                  >
+                    Settle on Venmo
+                  </a>
+                </div>
+              )}
             </div>
           </Card>
         );
       })}
-      <div
-        style={{
-          fontWeight: 700,
-          fontSize: "1.2em",
-          marginTop: "2em",
-          marginBottom: "2em",
-        }}
-      >
-        Subtotal: ${subtotal.toFixed(2)}
-        <br />
-        Total Tax ({effectiveTaxRate.toFixed(2)}%): $
-        {effectiveTaxAmount.toFixed(2)}
-        <br />
-        Total Tip: ${totalTip.toFixed(2)}
-        <br />
-        Total Fees: ${totalFees.toFixed(2)}
-        <br />
-        Grand Total: ${(subtotal + effectiveTaxAmount + totalTip + totalFees).toFixed(2)}
+      <div style={{ marginTop: "2em", marginBottom: "2em" }}>
+        <div style={{ fontWeight: 400, fontSize: "1em", opacity: 0.6 }}>
+          Subtotal: ${subtotal.toFixed(2)}
+          <br />
+          Total Tax ({effectiveTaxRate.toFixed(2)}%): $
+          {effectiveTaxAmount.toFixed(2)}
+          <br />
+          Total Tip ({effectiveTipPercent.toFixed(2)}%): ${totalTip.toFixed(2)}
+          {fees.map((f, i) => (
+            <React.Fragment key={i}>
+              <br />
+              {f.name}: ${(parseFloat(f.amount) || 0).toFixed(2)}
+            </React.Fragment>
+          ))}
+        </div>
+        <div style={{ fontWeight: 700, fontSize: "1.5em", marginTop: "0.4em" }}>
+          Grand Total: ${(subtotal + effectiveTaxAmount + totalTip + totalFees).toFixed(2)}
+        </div>
       </div>
       {(() => {
         // Remove rounding for validation calculations

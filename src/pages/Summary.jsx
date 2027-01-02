@@ -17,7 +17,7 @@ import * as XLSX from "xlsx-js-style";
 import ShareUrlQRCode from "../components/ShareUrlQRCode";
 import Snackbar from "../components/Snackbar/Snackbar";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 function Summary({
   people = [],
@@ -156,7 +156,20 @@ function Summary({
     }
     const personFee = feePerPerson[pIdx] || 0;
     total += personFee;
-    return { person, itemsOwed, total, tip: personTip, fee: personFee };
+    const feeShares = fees.map((f) => ({
+      name: f.name,
+      amount: totalAssigned
+        ? (personSubtotals[pIdx] / totalAssigned) * (parseFloat(f.amount) || 0)
+        : 0,
+    }));
+    return {
+      person,
+      itemsOwed,
+      total,
+      tip: personTip,
+      fee: personFee,
+      feeShares,
+    };
   });
 
   const grandTotal = personTotals.reduce((sum, p) => sum + p.total, 0);
@@ -196,7 +209,15 @@ function Summary({
     const allocationEndRow = allocationStartRow + Math.max(items.length - 1, 0);
     const totalsStartRow = allocationEndRow + 3;
     const tipRow = totalsStartRow + 2;
-    const feeRow = totalsStartRow + 3;
+    const feeCount = fees.length;
+    const feeRowStart = totalsStartRow + 3;
+    const grandTotalRow = feeRowStart + feeCount;
+    const totalColIndex = 4 + feeCount;
+    const totalCol = XLSX.utils.encode_col(totalColIndex);
+    const summaryColumns = Array.from(
+      { length: totalColIndex },
+      (_, index) => XLSX.utils.encode_col(index + 1)
+    );
     const taxRate = effectiveTaxRate / 100;
     const assignmentStartColumn = XLSX.utils.encode_col(5);
     const assignmentEndColumn = XLSX.utils.encode_col(
@@ -206,8 +227,18 @@ function Summary({
       ["Summary by TabbySplit.app"],
       [],
       ["SUMMARY"],
-      ["Person", "Subtotal", "Tax", "Tip", "Fees", "Total Owed"],
-      ...people.map((person) => [person, "", "", "", "", ""]),
+      [
+        "Person",
+        "Subtotal",
+        "Tax",
+        "Tip",
+        ...fees.map((fee) => fee.name),
+        "Total Owed",
+      ],
+      ...people.map((person) => [
+        person,
+        ...Array(totalColIndex).fill(""),
+      ]),
       [],
       ["ITEM ALLOCATIONS"],
       [
@@ -233,7 +264,7 @@ function Summary({
       ["Subtotal", ""],
       ["Tax", ""],
       ["Tip", totalTip],
-      ["Fees", totalFees],
+      ...fees.map((fee) => [fee.name, parseFloat(fee.amount) || 0]),
       ["Grand Total", ""],
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(rows);
@@ -330,15 +361,21 @@ function Summary({
         `SUMPRODUCT((${personColumn}$${allocationStartRow}:${personColumn}$${allocationEndRow}="X")*($C$${allocationStartRow}:$C$${allocationEndRow}="Yes")*$E$${allocationStartRow}:$E$${allocationEndRow})*${taxRate}`
       );
       setFormula(`D${sheetRow}`, tipFormula);
+      fees.forEach((_, feeIndex) => {
+        setFormula(
+          `${XLSX.utils.encode_col(4 + feeIndex)}${sheetRow}`,
+          `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRowStart + feeIndex})`
+        );
+      });
+      const feeColumns = summaryColumns.slice(3, -1);
       setFormula(
-        `E${sheetRow}`,
-        `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRow})`
+        `${totalCol}${sheetRow}`,
+        ["B", "C", "D", ...feeColumns].map((column) => `${column}${sheetRow}`).join("+")
       );
-      setFormula(`F${sheetRow}`, `B${sheetRow}+C${sheetRow}+D${sheetRow}+E${sheetRow}`);
-      ["B", "C", "D", "E", "F"].forEach((column) =>
+      summaryColumns.forEach((column) =>
         setStyle(`${column}${sheetRow}`, currencyStyle)
       );
-      setStyle(`F${sheetRow}`, totalOwedStyle);
+      setStyle(`${totalCol}${sheetRow}`, totalOwedStyle);
       setStyle(`A${sheetRow}`, bodyStyle);
     });
     setFormula(
@@ -350,13 +387,13 @@ function Summary({
       `SUM($C$${summaryStartRow}:$C$${summaryEndRow})`
     );
     setFormula(
-      `B${totalsStartRow + 4}`,
-      `SUM($F$${summaryStartRow}:$F$${summaryEndRow})`
+      `B${grandTotalRow}`,
+      `SUM($${totalCol}$${summaryStartRow}:$${totalCol}$${summaryEndRow})`
     );
 
     const lastColumn = assignmentEndColumn;
     worksheet["!merges"] = [
-      { s: { r: 2, c: 0 }, e: { r: 2, c: 5 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: totalColIndex } },
       {
         s: { r: allocationTitleRow - 1, c: 0 },
         e: { r: allocationTitleRow - 1, c: lastColumn.charCodeAt(0) - 65 },
@@ -368,7 +405,7 @@ function Summary({
     setStyle(`A${allocationTitleRow}`, allocationSectionStyle);
     [4, allocationHeaderRow].forEach((rowNumber) => {
       const endColumn =
-        rowNumber === 4 ? 5 : lastColumn.charCodeAt(0) - 65;
+        rowNumber === 4 ? totalColIndex : lastColumn.charCodeAt(0) - 65;
       for (let column = 0; column <= endColumn; column += 1) {
         setStyle(
           `${XLSX.utils.encode_col(column)}${rowNumber}`,
@@ -377,7 +414,7 @@ function Summary({
       }
     });
     setStyle("A1", titleStyle);
-    for (let rowNumber = totalsStartRow; rowNumber <= totalsStartRow + 4; rowNumber += 1) {
+    for (let rowNumber = totalsStartRow; rowNumber <= grandTotalRow; rowNumber += 1) {
       setStyle(`A${rowNumber}`, {
         font: { name: "DM Sans", bold: true, color: { rgb: "FF666666" } },
       });
@@ -388,8 +425,10 @@ function Summary({
       { wch: 14 },
       { wch: 13.88 },
       { wch: 14.63 },
-      { wch: 14.63 },
-      ...people.map(() => ({ wch: 14 })),
+      ...Array.from(
+        { length: Math.max(people.length + 1, feeCount + 1) },
+        () => ({ wch: 14.63 })
+      ),
     ];
 
     const workbook = XLSX.utils.book_new();
@@ -688,7 +727,7 @@ function Summary({
             Not all items have been assigned to a person
           </Callout>
         )}
-      {personTotals.map(({ person, itemsOwed, tip, fee }, idx) => {
+      {personTotals.map(({ person, itemsOwed, tip, fee, feeShares }, idx) => {
         const personSubtotal = itemsOwed.reduce(
           (sum, item) => sum + item.base,
           0
@@ -736,10 +775,12 @@ function Summary({
                     : tip.toFixed(2)}
                 </span>
               </div>
-              <div className="summary-line">
-                <span>Fees</span>
-                <span>${fee.toFixed(2)}</span>
-              </div>
+              {feeShares.map((feeShare, i) => (
+                <div key={i} className="summary-line">
+                  <span>{feeShare.name}</span>
+                  <span>${feeShare.amount.toFixed(2)}</span>
+                </div>
+              ))}
               <div className="summary-line summary-total text-highlight">
                 <span>Total owed</span>
                 <button
@@ -792,8 +833,12 @@ function Summary({
         <br />
         Total Tip: ${totalTip.toFixed(2)}
         <br />
-        Total Fees: ${totalFees.toFixed(2)}
-        <br />
+        {fees.map((f, i) => (
+          <React.Fragment key={i}>
+            {f.name}: ${(parseFloat(f.amount) || 0).toFixed(2)}
+            <br />
+          </React.Fragment>
+        ))}
         Grand Total: ${(subtotal + effectiveTaxAmount + totalTip + totalFees).toFixed(2)}
       </div>
       {(() => {

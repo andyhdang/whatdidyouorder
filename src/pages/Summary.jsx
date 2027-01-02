@@ -818,28 +818,24 @@ function Summary({
           </Card>
         );
       })}
-      <div
-        style={{
-          fontWeight: 700,
-          fontSize: "1.2em",
-          marginTop: "2em",
-          marginBottom: "2em",
-        }}
-      >
-        Subtotal: ${subtotal.toFixed(2)}
-        <br />
-        Total Tax ({effectiveTaxRate.toFixed(2)}%): $
-        {effectiveTaxAmount.toFixed(2)}
-        <br />
-        Total Tip: ${totalTip.toFixed(2)}
-        <br />
-        {fees.map((f, i) => (
-          <React.Fragment key={i}>
-            {f.name}: ${(parseFloat(f.amount) || 0).toFixed(2)}
-            <br />
-          </React.Fragment>
-        ))}
-        Grand Total: ${(subtotal + effectiveTaxAmount + totalTip + totalFees).toFixed(2)}
+      <div style={{ marginTop: "2em", marginBottom: "2em" }}>
+        <div style={{ fontWeight: 400, fontSize: "1em", opacity: 0.6 }}>
+          Subtotal: ${subtotal.toFixed(2)}
+          <br />
+          Total Tax ({effectiveTaxRate.toFixed(2)}%): $
+          {effectiveTaxAmount.toFixed(2)}
+          <br />
+          Total Tip ({effectiveTipPercent.toFixed(2)}%): ${totalTip.toFixed(2)}
+          {fees.map((f, i) => (
+            <React.Fragment key={i}>
+              <br />
+              {f.name}: ${(parseFloat(f.amount) || 0).toFixed(2)}
+            </React.Fragment>
+          ))}
+        </div>
+        <div style={{ fontWeight: 700, fontSize: "1.5em", marginTop: "0.4em" }}>
+          Grand Total: ${(subtotal + effectiveTaxAmount + totalTip + totalFees).toFixed(2)}
+        </div>
       </div>
       {(() => {
         // Remove rounding for validation calculations

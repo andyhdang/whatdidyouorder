@@ -7,6 +7,7 @@ import QrcodeIcon from "../assets/icons/QrcodeIcon";
 import Modal from "../components/Modal/Modal";
 import Callout from "../components/Callout/Callout";
 import EmptyArea from "../components/EmptyArea/EmptyArea";
+import InputField from "../components/InputField/InputField";
 import Label from "../components/Label/Label";
 import * as XLSX from "xlsx-js-style";
 
@@ -29,6 +30,8 @@ function Summary({
   tipAmountInput = "",
   customTipPercentInput = "",
   tipMode = "percent", // add tipMode prop
+  venmoHandle = "",
+  setVenmoHandle,
   isSupabaseConfigured = false,
   sharedJoinUrl,
   summaryShareUrl,
@@ -432,9 +435,56 @@ function Summary({
     setSnackbarOpen(true);
   };
 
+  const cleanVenmoHandle = venmoHandle.trim().replace(/^@+/, "");
+  const validVenmoHandle = /^[A-Za-z0-9_-]{5,30}$/.test(cleanVenmoHandle);
+  const venmoPayUrl = (amount) =>
+    `https://venmo.com/${encodeURIComponent(cleanVenmoHandle)}?txn=pay&amount=${amount.toFixed(2)}&note=${encodeURIComponent("Bill split via Tabby")}`;
+
+  const hasPaymentMethods = validVenmoHandle;
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+
   return (
     <main>
       <h2>Summary</h2>
+      {hasPaymentMethods && (
+        <Callout type="info">
+          <strong>Settle up with the host</strong>
+          {validVenmoHandle && (
+            <div>Venmo: @{cleanVenmoHandle}</div>
+          )}
+        </Callout>
+      )}
+      {setVenmoHandle && (
+        <Button
+          label={hasPaymentMethods ? "Edit settling methods" : "Add settling methods"}
+          className="secondary"
+          onClick={() => setPaymentModalOpen(true)}
+          style={{ margin: "1em 0" }}
+        />
+      )}
+      <Modal open={paymentModalOpen} onClose={() => setPaymentModalOpen(false)}>
+        <div style={{ padding: "1.5em", maxWidth: 360 }}>
+          <h3 style={{ marginTop: 0 }}>How should people settle up with you?</h3>
+          <InputField
+            label="Venmo username"
+            description="Shows a Settle on Venmo button with each amount filled in."
+            placeholder="@username"
+            name="venmo-handle"
+            value={venmoHandle}
+            onChange={(e) => setVenmoHandle(e.target.value)}
+            error={
+              cleanVenmoHandle && !validVenmoHandle
+                ? "Enter a valid Venmo username (5-30 letters, numbers, - or _)"
+                : undefined
+            }
+          />
+          <Button
+            label="Done"
+            onClick={() => setPaymentModalOpen(false)}
+            style={{ marginTop: 16 }}
+          />
+        </div>
+      </Modal>
       <Modal open={welcomeModalOpen} onClose={() => setWelcomeModalOpen(false)}>
         <div
           style={{ padding: "2em 1.5em", textAlign: "center", maxWidth: 320 }}
@@ -519,6 +569,18 @@ function Summary({
                   }}
                 />
               </span>
+              {validVenmoHandle && personTotalOwed > 0 && (
+                <div style={{ marginTop: "0.75em" }}>
+                  <a
+                    href={venmoPayUrl(personTotalOwed)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="venmo-btn"
+                  >
+                    Settle on Venmo
+                  </a>
+                </div>
+              )}
             </div>
           </Card>
         );

@@ -64,3 +64,19 @@
   font-size: 1em;
   margin-bottom: 1em;
 }
+
+.venmo-btn {
+  display: inline-block;
+  padding: 0.6em 1.2em;
+  border-radius: 8px;
+  background: #008cff;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.venmo-btn:hover,
+.venmo-btn:focus-visible {
+  background: #0074d4;
+  color: #fff;
+}

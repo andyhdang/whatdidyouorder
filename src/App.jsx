@@ -102,6 +102,7 @@ function App() {
   const [tipCalc, setTipCalc] = useState("even");
   const [tipMode, setTipMode] = useState("percent");
   const [tipPreset, setTipPreset] = useState(0);
+  const [venmoHandle, setVenmoHandle] = useState("");
 
   const sharedState = {
     people,
@@ -116,6 +117,7 @@ function App() {
     tipPreset,
     tipAmountInput,
     customTipPercentInput,
+    venmoHandle,
   };
 
   const applySharedState = useCallback((state) => {
@@ -130,6 +132,7 @@ function App() {
     if (state.tipMode) setTipMode(state.tipMode);
     if (state.tipPreset !== undefined) setTipPreset(state.tipPreset);
     if (state.tipAmountInput !== undefined) setTipAmountInput(state.tipAmountInput);
+    if (typeof state.venmoHandle === "string") setVenmoHandle(state.venmoHandle);
     if (state.customTipPercentInput !== undefined) {
       setCustomTipPercentInput(state.customTipPercentInput);
     }
@@ -415,6 +418,8 @@ function App() {
               fees={fees}
               tipAmountInput={tipAmountInput}
               customTipPercentInput={customTipPercentInput}
+              venmoHandle={venmoHandle}
+              setVenmoHandle={setVenmoHandle}
               isSupabaseConfigured={isSupabaseConfigured}
               sharedJoinUrl={sharedJoinUrl}
               summaryShareUrl={summaryShareUrl}

@@ -11,7 +11,6 @@ import EmptyArea from "../components/EmptyArea/EmptyArea";
 import InputField from "../components/InputField/InputField";
 import EditIcon from "../assets/icons/EditIcon";
 import Pill from "../components/Pill/Pill";
-import Label from "../components/Label/Label";
 import * as XLSX from "xlsx-js-style";
 
 import ShareUrlQRCode from "../components/ShareUrlQRCode";
@@ -94,9 +93,11 @@ function Summary({
     }, 0)
   );
   const totalAssigned = personSubtotals.reduce((sum, value) => sum + value, 0);
-  const feePerPerson = personSubtotals.map((value) =>
-    totalAssigned ? (value / totalAssigned) * totalFees : 0
-  );
+  const feeShareFor = (fee, pIdx) => {
+    const amount = parseFloat(fee.amount) || 0;
+    if (fee.split === "even") return people.length ? amount / people.length : 0;
+    return totalAssigned ? (personSubtotals[pIdx] / totalAssigned) * amount : 0;
+  };
 
   // Calculate tip per person
   let tipPerPerson = Array(people.length).fill(0);
@@ -154,14 +155,12 @@ function Summary({
       personTip = tipPerPerson[pIdx] || 0;
       total += personTip;
     }
-    const personFee = feePerPerson[pIdx] || 0;
-    total += personFee;
     const feeShares = fees.map((f) => ({
       name: f.name,
-      amount: totalAssigned
-        ? (personSubtotals[pIdx] / totalAssigned) * (parseFloat(f.amount) || 0)
-        : 0,
+      amount: feeShareFor(f, pIdx),
     }));
+    const personFee = feeShares.reduce((sum, f) => sum + f.amount, 0);
+    total += personFee;
     return {
       person,
       itemsOwed,
@@ -361,10 +360,12 @@ function Summary({
         `SUMPRODUCT((${personColumn}$${allocationStartRow}:${personColumn}$${allocationEndRow}="X")*($C$${allocationStartRow}:$C$${allocationEndRow}="Yes")*$E$${allocationStartRow}:$E$${allocationEndRow})*${taxRate}`
       );
       setFormula(`D${sheetRow}`, tipFormula);
-      fees.forEach((_, feeIndex) => {
+      fees.forEach((fee, feeIndex) => {
         setFormula(
           `${XLSX.utils.encode_col(4 + feeIndex)}${sheetRow}`,
-          `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRowStart + feeIndex})`
+          fee.split === "even"
+            ? `$B$${feeRowStart + feeIndex}/${people.length}`
+            : `IF(SUM($B$${summaryStartRow}:$B$${summaryEndRow})=0,0,B${sheetRow}/SUM($B$${summaryStartRow}:$B$${summaryEndRow})*$B$${feeRowStart + feeIndex})`
         );
       });
       const feeColumns = summaryColumns.slice(3, -1);
@@ -485,8 +486,14 @@ function Summary({
 
   const cleanVenmoHandle = venmoHandle.trim().replace(/^@+/, "");
   const validVenmoHandle = /^[A-Za-z0-9_-]{5,30}$/.test(cleanVenmoHandle);
-  const venmoPayUrl = (amount) =>
-    `https://venmo.com/${encodeURIComponent(cleanVenmoHandle)}?txn=pay&amount=${amount.toFixed(2)}&note=${encodeURIComponent("Bill split via Tabby")}`;
+  const venmoPayUrl = (amount, itemsOwed = []) => {
+    const suffix = " (TabbySplit)";
+    let names = itemsOwed.map((i) => i.name).filter(Boolean).join(", ");
+    const max = 250 - suffix.length;
+    if (names.length > max) names = `${names.slice(0, max - 3).trimEnd()}...`;
+    const note = names ? `${names}${suffix}` : "Bill split via TabbySplit";
+    return `https://venmo.com/${encodeURIComponent(cleanVenmoHandle)}?txn=pay&amount=${amount.toFixed(2)}&note=${encodeURIComponent(note)}`;
+  };
 
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -752,11 +759,15 @@ function Summary({
                 <li key={i} className="summary-line">
                   <span>
                     {item.name}
-                    {!item.taxable && <Label>Tax-exempt</Label>}
-                    {item.splitWith > 1 && (
+                    {(!item.taxable || item.splitWith > 1) && (
                       <span className="summary-note">
                         {" "}
-                        split {item.splitWith} ways
+                        {[
+                          !item.taxable && "tax-exempt",
+                          item.splitWith > 1 && `split ${item.splitWith} ways`,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </span>
                     )}
                   </span>
@@ -774,7 +785,13 @@ function Summary({
                 <span>${personTax.toFixed(2)}</span>
               </div>
               <div className="summary-line">
-                <span>Tip ({effectiveTipPercent.toFixed(2)}%)</span>
+                <span>
+                  Tip ({effectiveTipPercent.toFixed(2)}%)
+                  <span className="summary-note">
+                    {" "}
+                    split {tipCalc === "even" ? "evenly" : "proportionally"}
+                  </span>
+                </span>
                 <span>
                   $
                   {tipCalc === "even"
@@ -784,7 +801,13 @@ function Summary({
               </div>
               {feeShares.map((feeShare, i) => (
                 <div key={i} className="summary-line">
-                  <span>{feeShare.name}</span>
+                  <span>
+                    {feeShare.name}
+                    <span className="summary-note">
+                      {" "}
+                      split {fees[i]?.split === "even" ? "evenly" : "proportionally"}
+                    </span>
+                  </span>
                   <span>${feeShare.amount.toFixed(2)}</span>
                 </div>
               ))}
@@ -812,7 +835,7 @@ function Summary({
                 idx !== payerIdx && (
                 <div style={{ marginTop: "0.75em" }}>
                   <a
-                    href={venmoPayUrl(personTotalOwed)}
+                    href={venmoPayUrl(personTotalOwed, itemsOwed)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="venmo-btn"
